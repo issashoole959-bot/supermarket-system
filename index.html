@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="so">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Supermarket System (Offline) - Simple POS</title>
+<style>
+  :root{
+    --bg:#f6f8fb;
+    --card:#ffffff;
+    --muted:#6b7280;
+    --accent:#0b4f8b;
+    --accent-2:#0b6fb5;
+    --danger:#d9534f;
+    --success:#16a34a;
+    --glass: rgba(11,79,139,0.06);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#eef4fb 0%,var(--bg) 100%);color:#111827}
+  .wrap{max-width:1100px;margin:28px auto;padding:20px}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  header h1{margin:0;font-size:20px;color:var(--accent)}
+  .top-actions{display:flex;gap:8px;align-items:center}
+  button, .link-btn{background:var(--accent);color:#fff;border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+  .link-btn{display:inline-block;text-decoration:none}
+  .card{background:var(--card);padding:14px;border-radius:12px;box-shadow:0 6px 20px rgba(7,14,33,0.06);margin-bottom:16px}
+  .grid{display:grid;gap:12px}
+  .cols-3{grid-template-columns:1fr 360px;gap:14px}
+  .input, select{width:100%;padding:8px;border-radius:8px;border:1px solid #e6edf6}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px;border-bottom:1px solid #f1f5f9;text-align:left}
+  th{color:var(--muted);font-size:13px}
+  .muted{color:var(--muted);font-size:13px}
+  .small{font-size:13px}
+  .actions{display:flex;gap:6px}
+  .btn-ghost{background:transparent;border:1px solid #e6edf6;color:var(--accent);padding:6px 8px}
+  .low-stock{color:var(--danger);font-weight:600}
+  .success{color:var(--success);font-weight:600}
+  .row{display:flex;gap:8px;align-items:center}
+  .footer{display:flex;justify-content:space-between;align-items:center;margin-top:10px;color:var(--muted);font-size:13px}
+  .right{display:flex;gap:8px}
+  .badge{background:var(--glass);padding:6px 8px;border-radius:8px;font-size:13px}
+  .center{display:flex;align-items:center;justify-content:center;height:60vh;color:var(--muted)}
+  @media (max-width:880px){.cols-3{grid-template-columns:1fr} header{flex-direction:column;align-items:flex-start;gap:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Supermarket System (Offline)</h1>
+    <div class="top-actions">
+      <div id="currentUser" class="muted small">Log out first</div>
+      <button id="btn-logout" style="display:none">Logout</button>
+      <button id="btn-open-login">Admin Login</button>
+    </div>
+  </header>
+
+  <div id="mainArea">
+    <!-- Dashboard -->
+    <div id="dashboard" class="grid cols-3">
+      <div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div class="muted small">Total Sales (today)</div>
+              <div id="todaySales" style="font-size:20px;font-weight:700">$0.00</div>
+              <div class="muted small" id="todayCount">0 sales</div>
+            </div>
+            <div class="badge">Stock alerts: <span id="lowCount">0</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
+            <strong>Quick Actions</strong>
+            <div class="muted small">(Admin only)</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="btn-inventory">Inventory</button>
+            <button id="btn-sales">Sales</button>
+            <button id="btn-reports">Reports</button>
+            <button id="btn-settings">Settings</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <strong>Notifications</strong>
+          <div id="notifications" style="margin-top:8px"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <strong>Live Cart</strong>
+          <div id="cartArea" style="margin-top:12px"></div>
+        </div>
+
+        <div class="card">
+          <strong>Add Quick Item</strong>
+          <div style="margin-top:8px">
+            <label>Item</label>
+            <input id="quickName" class="input" placeholder="e.g. Rice 2kg">
+            <label>Qty</label>
+            <input id="quickQty" class="input" type="number" min="1" value="1">
+            <label>Unit Price</label>
+            <input id="quickPrice" class="input" type="number" min="0" step="0.01" value="0.00">
+            <div style="margin-top:8px;display:flex;gap:8px">
+              <button id="btn-quick-add">Add to Inventory</button>
+              <button id="btn-quick-sale" class="btn-ghost">Add & Sale</button>
+            </div>
+            <div class="muted small" style="margin-top:8px">Tip: Add basic items quickly and then open Sales to make multi-item bills.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Views -->
+    <div id="views" style="margin-top:12px"></div>
+  </div>
+
+  <div class="footer">
+    <div>Built for you — Offline POS. Data saved locally in browser.</div>
+    <div class="right">
+      <div class="muted small">Version 1.0</div>
+    </div>
+  </div>
+</div>
+
+<!-- Login Modal (simple) -->
+<div id="modal" style="position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,10,10,0.35)">
+  <div style="width:420px;background:white;padding:20px;border-radius:12px">
+    <h3 style="margin:0 0 8px 0">Admin Login</h3>
+    <div id="loginError" class="muted small" style="color:var(--danger);display:none"></div>
+    <label>Username</label>
+    <input id="loginUser" class="input" value="admin">
+    <label>Password</label>
+    <input id="loginPass" class="input" type="password" value="1234">
+    <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+      <button id="modalClose" class="btn-ghost">Cancel</button>
+      <button id="modalLogin">Login</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/*
+  Offline Supermarket System - Single-file
+  Features:
+  - Inventory management (add/edit/delete)
+  - Sales with multiple items per sale (cart)
+  - Anonymous sales; Credit sales require customer name
+  - Low-stock alerts and notifications
+  - Daily reports saved in localStorage
+  - Simple admin login (change password in Settings)
+*/
+
+(function(){
+  // Utilities
+  function $(s){return document.querySelector(s)}
+  function $all(s){return Array.from(document.querySelectorAll(s))}
+  function money(n){ return Number(n).toFixed(2) }
+  function nowISO(){ return new Date().toISOString() }
+  function todayKey(){ // for daily aggregation
+    const d=new Date(); return d.toISOString().slice(0,10)
+  }
+
+  // Storage keys
+  const LS = {
+    items: 'sm_items',
+    sales: 'sm_sales',
+    users: 'sm_users',
+    settings: 'sm_settings',
+    notifications: 'sm_notifications'
+  }
+
+  // Default setup
+  function loadData(key, def){ try{ const v=localStorage.getItem(key); return v?JSON.parse(v):def }catch(e){return def} }
+  function saveData(key,val){ localStorage.setItem(key, JSON.stringify(val)) }
+
+  let items = loadData(LS.items, [
+    // sample starter items
+    {id: genId(), name:'Rice 2kg', qty:50, price:10.00, low:10},
+    {id: genId(), name:'Sugar 1kg', qty:30, price:5.00, low:10},
+    {id: genId(), name:'Milk 1L', qty:20, price:1.25, low:5}
+  ])
+  let sales = loadData(LS.sales, [])
+  let users = loadData(LS.users, {admin:{username:'admin',password:'1234'}})
+  let notifications = loadData(LS.notifications, [])
+
+  saveAll()
+
+  function saveAll(){
+    saveData(LS.items, items)
+    saveData(LS.sales, sales)
+    saveData(LS.users, users)
+    saveData(LS.notifications, notifications)
+  }
+
+  // session
+  let session = {user:null}
+
+  // UI elements
+  const views = $('#views')
+  const mainArea = $('#mainArea')
+  const currentUser = $('#currentUser')
+  const btnLogout = $('#btn-logout')
+  const btnOpenLogin = $('#btn-open-login')
+  const modal = $('#modal')
+  const modalClose = $('#modalClose')
+  const modalLogin = $('#modalLogin')
+  const loginUser = $('#loginUser')
+  const loginPass = $('#loginPass')
+  const loginError = $('#loginError')
+  const btnInventory = $('#btn-inventory')
+  const btnSales = $('#btn-sales')
+  const btnReports = $('#btn-reports')
+  const btnSettings = $('#btn-settings')
+  const btnQuickAdd = $('#btn-quick-add')
+  const btnQuickSale = $('#btn-quick-sale')
+  const quickName = $('#quickName')
+  const quickQty = $('#quickQty')
+  const quickPrice = $('#quickPrice')
+  const notificationsDiv = $('#notifications')
+  const todaySalesEl = $('#todaySales')
+  const todayCountEl = $('#todayCount')
+  const lowCountEl = $('#lowCount')
+  const cartArea = $('#cartArea')
+
+  // init
+  renderDashboard()
+  renderNotifications()
+  renderCart()
+
+  // event bindings
+  btnOpenLogin.onclick = ()=>{ modal.style.display='flex' }
+  modalClose.onclick = ()=>{ modal.style.display='none'; loginError.style.display='none' }
+  modalLogin.onclick = doLogin
+  btnLogout.onclick = doLogout
+  btnInventory.onclick = ()=>openInventory()
+  btnSales.onclick = ()=>openSales()
+  btnReports.onclick = ()=>openReports()
+  btnSettings.onclick = ()=>openSettings()
+  btnQuickAdd.onclick = quickAddToInventory
+  btnQuickSale.onclick = quickAddAndSale
+
+  // ----------------- AUTH -----------------
+  function doLogin(){
+    const u = loginUser.value.trim()
+    const p = loginPass.value
+    if(!u || !p){ loginError.style.display='block'; loginError.textContent='Fadlan geli username & password'; return }
+    const user = users[u]
+    if(!user || user.password !== p){ loginError.style.display='block'; loginError.textContent='Username ama password khalad ah'; return }
+    session.user = {username:u}
+    modal.style.display='none'
+    loginError.style.display='none'
+    updateAuthUI()
+    renderNotifications()
+    showToast('Logged in as '+u)
+  }
+  function doLogout(){
+    session.user = null
+    updateAuthUI()
+    showToast('Logged out')
+  }
+  function updateAuthUI(){
+    if(session.user){
+      currentUser.textContent = session.user.username
+      btnLogout.style.display = 'inline-block'
+      btnOpenLogin.style.display = 'none'
+    } else {
+      currentUser.textContent = 'Not logged in'
+      btnLogout.style.display = 'none'
+      btnOpenLogin.style.display = 'inline-block'
+    }
+  }
+
+  // ----------------- Inventory -----------------
+  function openInventory(){
+    if(!session.user){ return showToast('Fadlan login samee si aad u maamusho Inventory') }
+    views.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><strong>Inventory</strong><div class="muted small">Manage items</div></div>
+          <div>
+            <button id="btn-addNew">Add New Item</button>
+            <button id="btn-export" class="btn-ghost">Export CSV</button>
+          </div>
+        </div>
+        <div style="margin-top:12px" id="invContent"></div>
+      </div>
+    `
+    $('#btn-addNew').onclick = ()=>openAddItemForm()
+    $('#btn-export').onclick = ()=>exportInventoryCSV()
+    renderInventory()
+  }
+
+  function renderInventory(){
+    const c = $('#invContent')
+    if(items.length===0){ c.innerHTML='<div class="center">No items yet</div>'; return }
+    let html = `<table><thead><tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Low Stock</th><th>Actions</th></tr></thead><tbody>`
+    for(const it of items){
+      html += `<tr>
+        <td><strong>${escapeHtml(it.name)}</strong></td>
+        <td>${it.qty}</td>
+        <td>$${money(it.price)}</td>
+        <td>${it.low}</td>
+        <td class="actions">
+          <button class="btn-edit" data-id="${it.id}">Edit</button>
+          <button class="btn-del" data-id="${it.id}">Delete</button>
+        </td>
+      </tr>`
+    }
+    html += `</tbody></table>`
+    c.innerHTML = html
+    $all('.btn-edit').forEach(b=>b.onclick = e=>openEditItem(e.currentTarget.dataset.id))
+    $all('.btn-del').forEach(b=>b.onclick = e=>deleteItem(e.currentTarget.dataset.id))
+  }
+
+  function openAddItemForm(prefill){
+    const name = prefill?.name || ''
+    const qty = prefill?.qty || 1
+    const price = prefill?.price || 0.00
+    const low = prefill?.low || 5
+    views.innerHTML = `
+      <div class="card">
+        <h3>${prefill? 'Edit Item':'Add New Item'}</h3>
+        <label>Item Name</label><input id="f_name" class="input" value="${escapeHtml(name)}">
+        <label>Quantity</label><input id="f_qty" class="input" type="number" min="0" value="${qty}">
+        <label>Unit Price</label><input id="f_price" class="input" type="number" min="0" step="0.01" value="${price}">
+        <label>Low-stock threshold</label><input id="f_low" class="input" type="number" min="0" value="${low}">
+        <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+          <button id="cancelForm" class="btn-ghost">Cancel</button>
+          <button id="saveForm">Save Item</button>
+        </div>
+      </div>
+    `
+    $('#cancelForm').onclick = ()=>openInventory()
+    $('#saveForm').onclick = ()=>{
+      const n = $('#f_name').value.trim()
+      const q = Number($('#f_qty').value || 0)
+      const p = Number($('#f_price').value || 0)
+      const l = Number($('#f_low').value || 0)
+      if(!n){ return showToast('Fadlan geli magac item') }
+      if(prefill){
+        // edit
+        const idx = items.findIndex(x=>x.id===prefill.id)
+        if(idx>=0){ items[idx] = {...items[idx], name:n, qty:q, price:p, low:l}; saveAll(); showToast('Item updated'); openInventory() }
+      } else {
+        items.push({id:genId(), name:n, qty:q, price:p, low:l})
+        saveAll(); showToast('Item added'); openInventory()
+      }
+    }
+  }
+
+  function openEditItem(id){
+    const it = items.find(x=>x.id===id)
+    if(!it) return showToast('Item ma jiro')
+    openAddItemForm(it)
+  }
+
+  function deleteItem(id){
+    if(!confirm('Miyaad rabtaa in aad tirtirtaa item-kan?')) return
+    items = items.filter(x=>x.id!==id)
+    saveAll()
+    renderInventory()
+    renderCart()
+    renderDashboard()
+  }
+
+  function exportInventoryCSV(){
+    const rows = [['Name','Qty','Unit Price','Low Threshold']]
+    for(const it of items) rows.push([it.name, it.qty, money(it.price), it.low])
+    downloadCSV(rows, 'inventory_export.csv')
+  }
+
+  // ----------------- Sales / POS -----------------
+  // Cart model (in-memory)
+  let cart = []
+
+  function openSales(){
+    // open POS even if not logged in (cashier can use)
+    views.innerHTML = `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <strong>Sales (POS)</strong>
+            <div class="muted small">Add multiple items to the cart, then Confirm Sale.</div>
+          </div>
+          <div>
+            <button id="btn-clear-cart" class="btn-ghost">Clear Cart</button>
+            <button id="btn-open-inv" class="btn-ghost">Inventory</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px" class="grid">
+          <div>
+            <label>Search Item</label>
+            <input id="searchItem" class="input" placeholder="Type item name...">
+            <div style="margin-top:8px" id="searchResults"></div>
+            <div style="margin-top:12px">
+              <label>Or add custom item to cart</label>
+              <div style="display:flex;gap:8px">
+                <input id="customName" class="input" placeholder="Item name">
+                <input id="customQty" class="input" type="number" min="1" value="1" style="width:90px">
+                <input id="customPrice" class="input" type="number" min="0" step="0.01" value="0.00" style="width:120px">
+                <button id="btn-add-custom">Add</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="background:var(--glass);padding:10px;border-radius:10px">
+            <strong>Cart Preview</strong>
+            <div id="cartList" style="margin-top:8px"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+              <div class="muted small">Total items: <span id="cartItemsCount">0</span></div>
+              <div style="font-size:18px;font-weight:700">$<span id="cartTotal">0.00</span></div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+              <button id="btn-confirm-paid">Confirm (Cash)</button>
+              <button id="btn-confirm-credit" class="btn-ghost">Confirm (Credit)</button>
+              <button id="btn-print" class="btn-ghost">Export Receipt (CSV)</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    `
+    $('#btn-clear-cart').onclick = ()=>{ if(confirm('Clear cart?')){ cart=[]; renderCart(); openSales() } }
+    $('#btn-open-inv').onclick = openInventory
+    $('#searchItem').oninput = renderSearchResults
+    $('#btn-add-custom').onclick = ()=> {
+      const n = $('#customName').value.trim()
+      const q = Number($('#customQty').value || 0)
+      const p = Number($('#customPrice').value || 0)
+      if(!n || q<=0){ return showToast('Fadlan buuxi magaca iyo tirada') }
+      addToCart({id: 'custom-'+genId(), name:n, price:p, qty:q, custom:true})
+      renderCart(); openSales()
+    }
+    $('#btn-confirm-paid').onclick = ()=>confirmSale('Paid')
+    $('#btn-confirm-credit').onclick = ()=>confirmSale('Credit')
+    $('#btn-print').onclick = ()=>downloadCartReceipt()
+    renderSearchResults()
+    renderCart()
+  }
+
+  function renderSearchResults(){
+    const q = $('#searchItem').value.trim().toLowerCase()
+    let html = '<div style="max-height:220px;overflow:auto">'
+    const filtered = items.filter(it => it.name.toLowerCase().includes(q))
+    if(filtered.length===0){ html += '<div class="muted small">No items found</div>' }
+    for(const it of filtered){
+      html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0">
+        <div>
+          <div><strong>${escapeHtml(it.name)}</strong></div>
+          <div class="muted small">$${money(it.price)} • ${it.qty} in stock</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <input data-id="${it.id}" class="qtyInput" type="number" min="1" value="1" style="width:70px;padding:6px;border-radius:8px;border:1px solid #e6edf6">
+          <button class="addToCartBtn" data-id="${it.id}">Add</button>
+        </div>
+      </div>`
+    }
+    html += '</div>'
+    $('#searchResults').innerHTML = html
+    $all('.addToCartBtn').forEach(b=>b.onclick = (e)=>{
+      const id = e.currentTarget.dataset.id
+      const qty = Number(e.currentTarget.parentElement.querySelector('.qtyInput').value || 1)
+      const it = items.find(x=>x.id===id)
+      if(!it) return showToast('Item not found')
+      addToCart({id:it.id, name:it.name, price:it.price, qty})
+      renderCart(); openSales()
+    })
+  }
+
+  function addToCart(entry){
+    // if same item present and not custom, increase qty
+    const idx = cart.findIndex(x=>x.id===entry.id && !entry.custom)
+    if(idx>=0){
+      cart[idx].qty = Number(cart[idx].qty) + Number(entry.qty)
+    } else {
+      cart.push({...entry})
+    }
+    renderCart()
+  }
+
+  function renderCart(){
+    const el = $('#cartList')
+    if(!el) return
+    if(cart.length===0){
+      el.innerHTML = '<div class="muted small">Cart is empty</div>'
+    } else {
+      let html = `<table><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Total</th><th></th></tr></thead><tbody>`
+      let total = 0
+      let count = 0
+      for(const c of cart){
+        const line = Number(c.qty)*Number(c.price)
+        total += line
+        count += Number(c.qty)
+        html += `<tr>
+          <td>${escapeHtml(c.name)}${c.custom? ' <span class="muted small">(custom)</span>':''}</td>
+          <td><input data-id="${c.id}" class="cartQty" type="number" min="1" value="${c.qty}" style="width:70px;padding:6px;border-radius:6px;border:1px solid #e6edf6"></td>
+          <td>$${money(c.price)}</td>
+          <td>$${money(line)}</td>
+          <td><button class="removeCart" data-id="${c.id}">Remove</button></td>
+        </tr>`
+      }
+      html += `</tbody></table>`
+      el.innerHTML = html
+      // bind quantity changes
+      $all('.cartQty').forEach(i=>{
+        i.onchange = (e)=>{
+          const id = e.currentTarget.dataset.id
+          const v = Number(e.currentTarget.value || 1)
+          const idx = cart.findIndex(x=>x.id===id)
+          if(idx>=0){ cart[idx].qty = v; renderCart(); openSales() }
+        }
+      })
+      $all('.removeCart').forEach(b=>b.onclick = (e)=>{
+        const id = e.currentTarget.dataset.id
+        cart = cart.filter(x=>x.id!==id)
+        renderCart(); openSales()
+      })
+      $('#cartItemsCount').textContent = count
+      $('#cartTotal').textContent = money(total)
+    }
+
+    // side live cart block
+    cartArea.innerHTML = cart.length===0 ? '<div class="muted small">No items in cart</div>' : `<div class="small">Items in cart: ${cart.length}</div><div style="margin-top:6px">${cart.map(c=>`<div>${escapeHtml(c.name)} x ${c.qty} — $${money(Number(c.qty)*Number(c.price))}</div>`).join('')}</div>`
+  }
+
+  function confirmSale(status){
+    if(cart.length===0) return showToast('Cart is empty')
+    if(status==='Credit'){
+      const name = prompt('Geli magaca qofka lagu leeyahay (credit customer):')
+      if(!name || !name.trim()) return showToast('Magaca credit waa khasab')
+      proceedSale(status, name.trim())
+    } else {
+      proceedSale(status, null)
+    }
+  }
+
+  function proceedSale(status, customerName){
+    // check stock for each non-custom item
+    for(const c of cart){
+      if(c.custom) continue
+      const it = items.find(x=>x.id===c.id)
+      if(!it) return showToast('Item not found: '+c.name)
+      if(Number(it.qty) < Number(c.qty)) return showToast(`Stock ka ma filna: ${it.name} (available ${it.qty})`)
+    }
+    // deduct
+    for(const c of cart){
+      if(c.custom) continue
+      const it = items.find(x=>x.id===c.id)
+      it.qty = Number(it.qty) - Number(c.qty)
+    }
+    // create sale record
+    const total = cart.reduce((s,c)=> s + Number(c.qty)*Number(c.price), 0)
+    const sale = {
+      id: genId(),
+      date: nowISO(),
+      day: todayKey(),
+      items: cart.map(c=>({name:c.name,qty:Number(c.qty),unit:Number(c.price)})),
+      total: Number(money(total)),
+      status,
+      customer: status==='Credit' ? customerName : null,
+      cashier: session.user ? session.user.username : 'cashier'
+    }
+    sales.push(sale)
+    cart = []
+    saveAll()
+    renderCart()
+    renderInventory()
+    renderDashboard()
+    renderNotifications()
+    openSales()
+    showToast('Sale saved — Total $'+money(sale.total))
+  }
+
+  function downloadCartReceipt(){
+    if(cart.length===0) return showToast('Cart empty')
+    const rows = [['Item','Qty','Unit Price','Total']]
+    let total = 0
+    for(const c of cart){
+      const line = Number(c.qty)*Number(c.price)
+      rows.push([c.name, c.qty, money(c.price), money(line)])
+      total += line
+    }
+    rows.push([]); rows.push(['Total','','',money(total)])
+    downloadCSV(rows, 'receipt.csv')
+  }
+
+  // ----------------- Reports -----------------
+  function openReports(){
+    views.innerHTML = `<div class="card">
+      <h3>Reports</h3>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+        <label>From:</label><input id="r_from" type="date" class="input" style="width:170px;">
+        <label>To:</label><input id="r_to" type="date" class="input" style="width:170px;">
+        <button id="r_filter">Filter</button>
+        <button id="r_export" class="btn-ghost">Export Sales CSV</button>
+      </div>
+      <div id="r_content"></div>
+    </div>`
+    $('#r_filter').onclick = renderReportResults
+    $('#r_export').onclick = ()=>exportSalesCSV()
+    renderReportSummary()
+  }
+
+  function renderReportResults(){
+    renderReportSummary()
+  }
+
+  function renderReportSummary(){
+    const from = $('#r_from')?.value
+    const to = $('#r_to')?.value
+    let filtered = sales.slice().sort((a,b)=> b.date.localeCompare(a.date))
+    if(from){ filtered = filtered.filter(s=> s.day >= from) }
+    if(to){ filtered = filtered.filter(s=> s.day <= to) }
+    let html = `<div class="muted small">Total transactions: ${filtered.length}</div><div style="margin-top:10px">`
+    let totalAll = 0
+    for(const s of filtered){
+      totalAll += Number(s.total)
+      html += `<div class="card" style="margin-top:8px">
+        <div style="display:flex;justify-content:space-between"><div><strong>${s.id}</strong> <span class="muted small">(${s.day})</span></div><div>$${money(s.total)} • ${s.status}</div></div>
+        <div style="margin-top:6px" class="muted small">Items: ${s.items.map(i=>i.name+' x'+i.qty).join(', ')}</div>
+        <div class="muted small">Cashier: ${escapeHtml(s.cashier)} ${s.customer? ' • Customer: '+escapeHtml(s.customer):''}</div>
+      </div>`
+    }
+    html += `</div><div style="margin-top:12px;font-weight:700">Grand Total: $${money(totalAll)}</div>`
+    $('#r_content').innerHTML = html
+  }
+
+  function exportSalesCSV(){
+    const rows = [['Sale ID','Date','Total','Status','Customer','Items']]
+    for(const s of sales){
+      rows.push([s.id, s.date, money(s.total), s.status, s.customer || '', s.items.map(i=>`${i.name} x${i.qty}`).join('; ')])
+    }
+    downloadCSV(rows, 'sales_export.csv')
+  }
+
+  // ----------------- Settings -----------------
+  function openSettings(){
+    if(!session.user) return showToast('Fadlan login samee si aad u aragto Settings')
+    const pw = users[session.user.username].password
+    views.innerHTML = `<div class="card">
+      <h3>Settings</h3>
+      <label>Change Password</label>
+      <input id="newPw" class="input" placeholder="New password">
+      <div style="margin-top:8px;display:flex;gap:8px;justify-content:flex-end">
+        <button id="btn-save-pw">Save Password</button>
+      </div>
+      <hr>
+      <h4>Credit Customers</h4>
+      <div id="creditList" style="margin-top:8px"></div>
+      <div style="margin-top:12px">
+        <button id="btn-clear-sales" class="btn-ghost">Clear All Sales (danger)</button>
+      </div>
+    </div>`
+    $('#btn-save-pw').onclick = ()=>{
+      const np = $('#newPw').value.trim()
+      if(!np) return showToast('Password cannot be empty')
+      users[session.user.username].password = np
+      saveAll()
+      showToast('Password updated')
+    }
+    $('#btn-clear-sales').onclick = ()=>{
+      if(!confirm('Tani waxay tirtireysaa dhammaan sales. Ma hubtaa?')) return
+      sales = []
+      saveAll(); renderReportsAfterClear()
+      showToast('All sales cleared')
+    }
+    renderCreditList()
+  }
+
+  function renderCreditList(){
+    const s = sales.filter(x=> x.status==='Credit')
+    if(!$('#creditList')) return
+    if(s.length===0){ $('#creditList').innerHTML = '<div class="muted small">No credit customers</div>'; return }
+    let html = '<table><thead><tr><th>Customer</th><th>Amount</th><th>Last Due</th><th>Action</th></tr></thead><tbody>'
+    const map = {}
+    for(const t of s){
+      const name = t.customer
+      map[name] = map[name] || {amount:0,last:t.date}
+      map[name].amount += Number(t.total)
+      if(t.date > map[name].last) map[name].last = t.date
+    }
+    for(const k in map){
+      html += `<tr><td>${escapeHtml(k)}</td><td>$${money(map[k].amount)}</td><td class="muted small">${map[k].last}</td><td><button class="btn-clear-credit" data-name="${k}">Mark Paid</button></td></tr>`
+    }
+    html += '</tbody></table>'
+    $('#creditList').innerHTML = html
+    $all('.btn-clear-credit').forEach(b=>b.onclick = (e)=>{
+      const name = e.currentTarget.dataset.name
+      if(!confirm('Mark all credit for '+name+' as paid?')) return
+      for(const rec of sales){ if(rec.customer===name && rec.status==='Credit') rec.status='Paid' }
+      saveAll()
+      renderCreditList()
+      showToast('Marked as paid for '+name)
+    })
+  }
+
+  function renderReportsAfterClear(){ openReports() }
+
+  // ----------------- Notifications / Alerts -----------------
+  function renderNotifications(){
+    // low-stock alerts
+    const lows = items.filter(i=> Number(i.qty) <= Number(i.low))
+    notificationsDiv.innerHTML = ''
+    lowCountEl.textContent = lows.length
+    if(lows.length===0){ notificationsDiv.innerHTML = '<div class="muted small">No alerts</div>'; return }
+    for(const l of lows){
+      const el = document.createElement('div')
+      el.innerHTML = `<div class="low-stock">⚠ ${escapeHtml(l.name)}: stock ${l.qty} (threshold ${l.low})</div>`
+      notificationsDiv.appendChild(el)
+    }
+  }
+
+  // Dashboard stats
+  function renderDashboard(){
+    // today's sales
+    const today = todayKey()
+    const todays = sales.filter(s=> s.day === today)
+    const total = todays.reduce((a,b)=> a + Number(b.total), 0)
+    todaySalesEl.textContent = '$'+money(total)
+    todayCountEl.textContent = `${todays.length} sale(s)`
+    renderNotifications()
+  }
+
+  // helper: generate id
+  function genId(){ return 'id'+Math.random().toString(36).slice(2,10) }
+
+  // simple toast
+  function showToast(msg){
+    const t = document.createElement('div')
+    t.textContent = msg
+    t.style.position='fixed'; t.style.right='16px'; t.style.bottom=(20 + Math.random()*30)+'px'
+    t.style.background='rgba(15,20,40,0.9)'; t.style.color='white'; t.style.padding='8px 12px'
+    t.style.borderRadius='8px'; t.style.zIndex=9999; document.body.appendChild(t)
+    setTimeout(()=> t.style.opacity='0.0', 2500); setTimeout(()=> t.remove(), 3200)
+  }
+
+  // CSV downloader
+  function downloadCSV(rows, name){
+    const csv = rows.map(r => r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\\n')
+    const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'})
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url)
+  }
+
+  // quick add functions
+  function quickAddToInventory(){
+    if(!session.user) return showToast('Fadlan login samee si aad item ugu darto inventory')
+    const n = quickName.value.trim(); const q = Number(quickQty.value || 0); const p = Number(quickPrice.value || 0)
+    if(!n) return showToast('Geli magaca item')
+    items.push({id:genId(), name:n, qty:q, price:p, low:5})
+    saveAll(); renderInventory(); renderDashboard(); showToast('Item added')
+    quickName.value=''; quickQty.value=1; quickPrice.value='0.00'
+  }
+  function quickAddAndSale(){
+    // add then open as custom sale
+    const n = quickName.value.trim(); const q = Number(quickQty.value || 0); const p = Number(quickPrice.value || 0)
+    if(!n) return showToast('Geli magaca item')
+    addToCart({id: 'custom-'+genId(), name:n, price:p, qty:q, custom:true})
+    renderCart(); openSales()
+    quickName.value=''; quickQty.value=1; quickPrice.value='0.00'
+  }
+
+  // small helpers
+  function escapeHtml(s){ return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;') }
+  function renderReportsIfOpen(){ if($('#r_content')) renderReportSummary() }
+
+  // mark autosave periodically
+  setInterval(()=>{ saveAll(); renderDashboard() }, 15000)
+
+  // utilities for after certain actions
+  function renderInventory(){ if($('#invContent')) {
+    let html = ''
+    if(items.length===0) html = '<div class="center">No items</div>'
+    else {
+      html = `<table><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Low</th><th>Actions</th></tr></thead><tbody>`
+      for(const it of items){
+        html += `<tr><td><strong>${escapeHtml(it.name)}</strong></td><td>${it.qty}</td><td>$${money(it.price)}</td><td>${it.low}</td><td><button class="btn-edit" data-id="${it.id}">Edit</button> <button class="btn-del" data-id="${it.id}">Delete</button></td></tr>`
+      }
+      html += `</tbody></table>`
+    }
+    $('#invContent').innerHTML = html
+    $all('.btn-edit').forEach(b=>b.onclick = e=>openEditItem(e.currentTarget.dataset.id))
+    $all('.btn-del').forEach(b=>b.onclick = e=>deleteItem(e.currentTarget.dataset.id))
+  } }
+
+  // refresh functions
+  function renderNotifications(){ const div = notificationsDiv; div.innerHTML=''; const lows = items.filter(i=> Number(i.qty) <= Number(i.low)); lowCountEl.textContent = lows.length; if(lows.length===0){ div.innerHTML='<div class="muted small">No alerts</div>'; return } for(const l of lows){ const d = document.createElement('div'); d.innerHTML = `<div class="low-stock">⚠ ${escapeHtml(l.name)} low: ${l.qty}</div>`; div.appendChild(d)} }
+  function renderCart(){ const el = $('#cartList'); if(el){ if(cart.length===0){ el.innerHTML = '<div class="muted small">Cart is empty</div>'; $('#cartItemsCount').textContent='0'; $('#cartTotal').textContent = '0.00' } else { let html = '<table><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Total</th><th></th></tr></thead><tbody>'; let total=0; let count=0; for(const c of cart){ const line = Number(c.qty)*Number(c.price); total += line; count += Number(c.qty); html += `<tr><td>${escapeHtml(c.name)}</td><td><input class="cartQty" data-id="${c.id}" type="number" min="1" value="${c.qty}" style="width:70px"></td><td>$${money(c.price)}</td><td>$${money(line)}</td><td><button class="removeCart" data-id="${c.id}">Remove</button></td></tr>` } html += '</tbody></table>'; el.innerHTML = html; $all('.cartQty').forEach(i=> i.onchange = e=>{ const id=e.currentTarget.dataset.id; const v=Number(e.currentTarget.value||1); const idx=cart.findIndex(x=>x.id===id); if(idx>=0){ cart[idx].qty=v; renderCart(); openSales() } }); $all('.removeCart').forEach(b=> b.onclick = e=>{ cart = cart.filter(x=> x.id !== e.currentTarget.dataset.id); renderCart(); openSales() }); $('#cartItemsCount').textContent = count; $('#cartTotal').textContent = money(total) } } if(cartArea) cartArea.innerHTML = cart.length===0? '<div class="muted small">No items in cart</div>' : `<div class="small">Items in cart: ${cart.length}</div><div style="margin-top:6px">${cart.map(c=>`<div>${escapeHtml(c.name)} x ${c.qty} — $${money(Number(c.qty)*Number(c.price))}</div>`).join('')}</div>`; }
+
+  // helpers
+  function showToast(msg){ const t = document.createElement('div'); t.textContent = msg; t.style.position='fixed'; t.style.right='16px'; t.style.bottom=(16 + Math.random()*40) + 'px'; t.style.background='rgba(0,0,0,0.8)'; t.style.color='white'; t.style.padding='8px 12px'; t.style.borderRadius='8px'; t.style.zIndex = 9999; document.body.appendChild(t); setTimeout(()=> t.style.opacity='0', 2400); setTimeout(()=> t.remove(), 3000) }
+  function downloadCSV(rows, name){ const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\\n'); const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url) }
+
+  // initial UI states
+  updateAuthUI()
+  renderInventory()
+  renderNotifications()
+  renderDashboard()
+
+})();
+</script>
+</body>
+</html>
